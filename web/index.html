@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manuslabbet</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f7f4ee;
+  --surface-1: #ffffff;
+  --surface-2: #efebe3;
+  --line: #ddd6c9;
+  --text-primary: #1f1b16;
+  --text-secondary: #6b6359;
+  --accent: #8a3b12;
+  --series-1: #257de0;
+  --edge: #b9b0a2;
+  --dim: 0.18;
+  /* sekventiell blå skala, lågt -> högt */
+  --seq1: #cce3fd; --seq2: #9dc8f7; --seq3: #6aabf1; --seq4: #338ced;
+  --seq5: #2370cd; --seq6: #1757ac; --seq7: #0e3d7e;
+  --seq-text-hi: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #161412;
+    --surface-1: #1f1c19;
+    --surface-2: #2a2622;
+    --line: #3a352f;
+    --text-primary: #efeae2;
+    --text-secondary: #a39a8e;
+    --accent: #e0915f;
+    --series-1: #338ced;
+    --edge: #5d564d;
+    --seq1: #0f4a96; --seq2: #1757ac; --seq3: #1b64be; --seq4: #257de0;
+    --seq5: #519ced; --seq6: #84b9f3; --seq7: #cce3fd;
+    --seq-text-hi: #10161f;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text-primary);
+  font: 15px/1.55 system-ui, "Segoe UI", sans-serif;
+  display: flex; flex-direction: column;
+}
+h1, h2, h3, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: normal; }
+header {
+  display: flex; align-items: baseline; gap: 28px; padding: 14px 24px 0;
+  border-bottom: 1px solid var(--line); background: var(--surface-1);
+}
+header h1 { margin: 0 8px 10px 0; font-size: 22px; }
+header h1 span { color: var(--accent); }
+nav { display: flex; gap: 4px; }
+nav button {
+  border: 0; background: none; color: var(--text-secondary); font: inherit;
+  padding: 8px 14px 10px; cursor: pointer; border-bottom: 2px solid transparent;
+}
+nav button:hover { color: var(--text-primary); }
+nav button.vald { color: var(--text-primary); border-bottom-color: var(--accent); }
+header .info { margin-left: auto; color: var(--text-secondary); font-size: 13px; }
+main { flex: 1; min-height: 0; position: relative; }
+.flik { position: absolute; inset: 0; overflow: auto; display: none; }
+.flik.vald { display: block; }
+button.knapp, select, input[type=range] { font: inherit; }
+button.knapp {
+  background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+  padding: 9px 18px; cursor: pointer;
+}
+button.knapp:disabled { opacity: .5; cursor: default; }
+button.lank { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
+select {
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px;
+}
+.filterrad { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; color: var(--text-secondary); font-size: 14px; }
+.filterrad label { display: flex; gap: 8px; align-items: center; }
+
+/* ---------- Fråga ---------- */
+#fraga .wrap { max-width: 860px; margin: 0 auto; padding: 28px 24px 80px; }
+#fragaruta {
+  width: 100%; min-height: 76px; resize: vertical; font: inherit; font-size: 16px;
+  padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface-1); color: var(--text-primary);
+}
+#fragaruta:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.fragarad { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.fragarad .filterrad { margin-left: auto; }
+.exempel { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.exempel button {
+  background: var(--surface-2); border: 0; border-radius: 14px; color: var(--text-secondary);
+  padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.exempel button:hover { color: var(--text-primary); }
+.svar { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 18px; }
+.svar .q { font-family: Georgia, serif; font-size: 19px; margin: 0 0 10px; }
+.svar .a { font-size: 16px; }
+.svar .a p { margin: 0 0 .7em; }
+.svar .a ul { margin: 0 0 .7em; padding-left: 1.3em; }
+.ref { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.kallor { margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+.kallor summary { cursor: pointer; }
+.kalla { margin: 10px 0; padding: 10px 12px; background: var(--surface-1); border: 1px solid var(--line); border-radius: 6px; }
+.kalla b { color: var(--text-primary); font-weight: 600; }
+.kalla p { margin: 6px 0 0; white-space: pre-wrap; font-family: Georgia, serif; font-size: 14px; color: var(--text-primary); }
+.tankande { color: var(--text-secondary); font-style: italic; }
+.markor::after { content: "▍"; animation: blink 1s steps(2) infinite; color: var(--accent); }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- Karta (nätverk) ---------- */
+#natverk { display: none; }
+#natverk.vald { display: flex; }
+#natverk .yta { flex: 1; position: relative; min-width: 0; }
+#natverk canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#natverk .filterrad { position: absolute; top: 14px; left: 18px; background: var(--surface-1);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; z-index: 2; }
+.legend { display: flex; gap: 14px; align-items: center; font-size: 13px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--series-1); margin-right: 5px; vertical-align: -1px; }
+.legend .streck { width: 18px; height: 2px; border-radius: 1px; background: var(--edge); }
+aside.panel {
+  width: 360px; border-left: 1px solid var(--line); background: var(--surface-1);
+  overflow: auto; padding: 20px 22px 40px;
+}
+aside.panel h2 { margin: 0 0 2px; font-size: 24px; }
+aside.panel .sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; }
+aside.panel h3 { font-size: 15px; margin: 20px 0 8px; color: var(--text-secondary); font-family: system-ui, sans-serif; font-weight: 600; }
+aside.panel ul { padding-left: 1.1em; margin: 0; }
+aside.panel li { margin: 3px 0; }
+.tom { color: var(--text-secondary); }
+.minirad { display: flex; gap: 2px; align-items: flex-end; height: 44px; }
+.minirad div { flex: 1; background: var(--series-1); border-radius: 2px 2px 0 0; min-height: 0; }
+.minirad div.noll { background: var(--surface-2); height: 2px !important; }
+.minietiketter { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+
+/* ---------- Matris ---------- */
+#matris .wrap { padding: 24px; }
+#matris h2, #handelser h2 { margin: 0 0 4px; font-size: 22px; }
+.forklaring { color: var(--text-secondary); margin: 0 0 16px; font-size: 14px; max-width: 760px; }
+table.m { border-collapse: separate; border-spacing: 2px; font-size: 13px; }
+table.m th { font-weight: normal; color: var(--text-secondary); }
+table.m th.namn { text-align: right; padding-right: 10px; white-space: nowrap; color: var(--text-primary); cursor: pointer; }
+table.m th.namn:hover { color: var(--accent); }
+table.m th.kap { width: 30px; height: 30px; cursor: pointer; }
+table.m th.kap:hover { color: var(--text-primary); }
+table.m th.bok { text-align: left; padding: 0 0 2px 2px; font-family: Georgia, serif; font-size: 14px; color: var(--text-primary); border-bottom: 1px solid var(--line); }
+table.m td { width: 30px; height: 24px; border-radius: 3px; background: var(--surface-2); text-align: center; font-size: 11px; cursor: pointer; color: var(--text-primary); }
+table.m td.s1 { background: var(--seq1); } table.m td.s2 { background: var(--seq2); }
+table.m td.s3 { background: var(--seq3); } table.m td.s4 { background: var(--seq4); color: var(--seq-text-hi); }
+table.m td.s5 { background: var(--seq5); color: var(--seq-text-hi); } table.m td.s6 { background: var(--seq6); color: var(--seq-text-hi); }
+table.m td.s7 { background: var(--seq7); color: var(--seq-text-hi); }
+table.m td.gap, table.m th.gap { width: 12px; background: none; cursor: default; }
+table.m.dolj-siffror td { color: transparent !important; }
+table.m td:hover { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.skala { display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--text-secondary); }
+.skala span.r { width: 26px; height: 12px; border-radius: 2px; }
+
+/* ---------- Händelser ---------- */
+#handelser .wrap { max-width: 900px; margin: 0 auto; padding: 24px 24px 80px; }
+.kapblock { margin: 22px 0; }
+.kapblock h3 { margin: 0 0 6px; font-size: 18px; }
+.kapblock h3 small { color: var(--text-secondary); font-family: system-ui, sans-serif; font-size: 13px; margin-right: 8px; }
+.kapblock ul { margin: 0; padding-left: 1.2em; }
+.kapblock li { margin: 5px 0; }
+.chip { display: inline-block; background: var(--surface-2); border-radius: 10px; padding: 0 8px; font-size: 12px; margin-left: 4px; cursor: pointer; color: var(--text-secondary); }
+.chip:hover { color: var(--text-primary); }
+.bokrubrik { font-family: Georgia, serif; font-size: 26px; margin: 36px 0 0; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+
+/* ---------- Läsare & tooltip ---------- */
+#lasare {
+  position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 20;
+  justify-content: flex-end;
+}
+#lasare.oppen { display: flex; }
+#lasare .ark {
+  width: min(720px, 100%); height: 100%; background: var(--surface-1); overflow: auto;
+  padding: 30px 46px 80px; box-shadow: -8px 0 30px rgba(0,0,0,.2);
+}
+#lasare .ark h2 { font-size: 26px; margin: 0 0 4px; }
+#lasare .ark .sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 22px; display: flex; justify-content: space-between; }
+#lasare .ark p { font-family: Georgia, serif; font-size: 17px; line-height: 1.7; margin: 0 0 .9em; }
+#lasare .ark p.markerad { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: -10px 0 0 color-mix(in srgb, var(--accent) 14%, transparent), 10px 0 0 color-mix(in srgb, var(--accent) 14%, transparent); }
+mark { background: color-mix(in srgb, var(--series-1) 25%, transparent); color: inherit; border-radius: 2px; }
+#tips {
+  position: fixed; pointer-events: none; z-index: 30; display: none;
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.15); max-width: 300px;
+}
+#tips b { font-weight: 600; }
+#tips .d { color: var(--text-secondary); }
+.saknas { padding: 60px; text-align: center; color: var(--text-secondary); }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="serif">Manus<span>labbet</span></h1>
+  <nav>
+    <button data-flik="fraga" class="vald">Fråga manuset</button>
+    <button data-flik="natverk">Personer och relationer</button>
+    <button data-flik="matris">Vem finns var</button>
+    <button data-flik="handelser">Händelser</button>
+  </nav>
+  <div class="info" id="info"></div>
+</header>
+<main>
+  <section class="flik vald" id="fraga">
+    <div class="wrap">
+      <textarea id="fragaruta" placeholder="Fråga något om boken, t.ex. ”Vad vet huvudpersonen om sin mammas förflutna i slutet av bok ett?”"></textarea>
+      <div class="fragarad">
+        <button class="knapp" id="fragaknapp">Fråga</button>
+        <span class="tom" style="font-size:13px">Ctrl+Enter</span>
+        <div class="filterrad">
+          <label>Sök i <select id="fragabok"><option value="">båda böckerna</option></select></label>
+        </div>
+      </div>
+      <div class="exempel" id="exempel"></div>
+      <div id="svar"></div>
+    </div>
+  </section>
+
+  <section class="flik" id="natverk">
+    <div class="yta">
+      <div class="filterrad">
+        <label>Visa <select id="natbok"><option value="">båda böckerna</option></select></label>
+        <label>Minst <input type="range" id="natmin" min="1" max="60" value="8"> <span id="natminv">8</span> omnämnanden</label>
+        <div class="legend"><span><i></i>person (storlek = omnämnanden)</span><span><span class="streck" style="display:inline-block;vertical-align:middle;margin-right:5px"></span>relation</span></div>
+      </div>
+      <canvas id="duk"></canvas>
+    </div>
+    <aside class="panel" id="panel"><p class="tom">Klicka på en person för att se mer. Dra för att flytta personer, scrolla för att zooma.</p></aside>
+  </section>
+
+  <section class="flik" id="matris"><div class="wrap" id="matrisinnehall"></div></section>
+  <section class="flik" id="handelser"><div class="wrap" id="handelseinnehall"></div></section>
+</main>
+
+<div id="lasare"><div class="ark" id="ark"></div></div>
+<div id="tips"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let INFO = null, KARTA = null, KAPITEL = {}, PERSONER = {};
+
+/* ---------- flikar ---------- */
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => visaFlik(b.dataset.flik));
+function visaFlik(namn) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("vald", b.dataset.flik === namn));
+  document.querySelectorAll(".flik").forEach(f => f.classList.toggle("vald", f.id === namn));
+  if (namn === "natverk") natStart();
+}
+
+/* ---------- tooltip ---------- */
+const tips = $("#tips");
+function visaTips(html, x, y) {
+  tips.innerHTML = html; tips.style.display = "block";
+  const r = tips.getBoundingClientRect();
+  tips.style.left = Math.min(x + 14, innerWidth - r.width - 8) + "px";
+  tips.style.top = Math.min(y + 14, innerHeight - r.height - 8) + "px";
+}
+function doljTips() { tips.style.display = "none"; }
+
+/* ---------- läsaren ---------- */
+async function oppnaKapitel(kid, markera = [], ord = []) {
+  const k = await fetch("/api/kapitel/" + encodeURIComponent(kid)).then(r => r.json());
+  if (k.fel) return;
+  // markera = lista med styckeintervall [från, till)
+  const markerad = i => (markera || []).some(([f, t]) => i >= f && i < t);
+  const re = ord.length ? new RegExp("\\b(" + ord.map(o => o.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "gi") : null;
+  const antalOrd = k.stycken.reduce((s, p) => s + p.split(/\s+/).length, 0);
+  $("#ark").innerHTML = `<h2 class="serif">${esc(k.titel)}</h2>
+    <div class="sub"><span>${esc(k.bok)}, kapitel ${k.nr} · ${antalOrd.toLocaleString("sv")} ord</span><button class="lank" id="stang">Stäng (Esc)</button></div>` +
+    k.stycken.map((p, i) => {
+      let h = esc(p);
+      if (re) h = h.replace(re, "<mark>$1</mark>");
+      return `<p data-i="${i}" class="${markerad(i) ? "markerad" : ""}">${h}</p>`;
+    }).join("");
+  $("#lasare").classList.add("oppen");
+  $("#stang").onclick = stangLasare;
+  const mal = $("#ark p.markerad") || $("#ark mark");
+  $("#ark").scrollTop = 0;
+  if (mal) mal.scrollIntoView({ block: "center" });
+}
+function stangLasare() { $("#lasare").classList.remove("oppen"); }
+$("#lasare").onclick = e => { if (e.target.id === "lasare") stangLasare(); };
+addEventListener("keydown", e => { if (e.key === "Escape") stangLasare(); });
+
+/* ---------- Fråga ---------- */
+const EXEMPEL = [
+  "Vilka trådar från bok ett plockas upp i bok två?",
+  "Hur beskrivs huvudpersonerna första gången de dyker upp?",
+  "Vilka hemligheter avslöjas under bok ett, och för vem?",
+  "Finns det motsägelser i hur tiden eller årstiden beskrivs?",
+  "Vilka religiösa eller mytologiska motiv återkommer?",
+];
+$("#exempel").innerHTML = EXEMPEL.map(e => `<button>${esc(e)}</button>`).join("");
+$("#exempel").onclick = e => { if (e.target.tagName === "BUTTON") { $("#fragaruta").value = e.target.textContent; stallFraga(); } };
+$("#fragaknapp").onclick = stallFraga;
+$("#fragaruta").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) stallFraga(); });
+
+function renderaSvar(text) {
+  let h = esc(text)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
+  // Hänvisningar som (Bok ett, kap 3) blir klickbara.
+  h = h.replace(/(Bok\s+(ett|två|tva|\w+)),?\s+kap(?:itel)?\.?\s+(\d+)/gi, (m, bok, _, nr) => {
+    const kid = hittaKapitel(bok, nr);
+    return kid ? `<span class="ref" data-kid="${esc(kid)}">${m}</span>` : m;
+  });
+  const rader = h.split("\n");
+  let ut = "", lista = false;
+  for (const r of rader) {
+    const li = r.match(/^\s*(?:[*\-•]|\d+\.)\s+(.*)/);
+    if (li) { if (!lista) { ut += "<ul>"; lista = true; } ut += `<li>${li[1]}</li>`; continue; }
+    if (lista) { ut += "</ul>"; lista = false; }
+    if (r.trim()) ut += `<p>${r}</p>`;
+  }
+  return ut + (lista ? "</ul>" : "");
+}
+function hittaKapitel(bok, nr) {
+  const b = bok.toLowerCase().replace("tva", "två").replace(/\s+/g, " ");
+  const kid = Object.keys(KAPITEL).find(k => KAPITEL[k].bok.toLowerCase() === b && KAPITEL[k].nr == nr);
+  return kid || null;
+}
+
+async function stallFraga() {
+  const fraga = $("#fragaruta").value.trim();
+  if (!fraga || $("#fragaknapp").disabled) return;
+  $("#fragaknapp").disabled = true;
+  const block = document.createElement("div");
+  block.className = "svar";
+  block.innerHTML = `<p class="q">${esc(fraga)}</p><div class="a"><p class="tankande">Söker i manuset …</p></div><div class="kallor"></div>`;
+  $("#svar").prepend(block);
+  const a = block.querySelector(".a");
+  let text = "", kallor = [];
+  try {
+    const svar = await fetch("/api/fraga", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fraga, bok: $("#fragabok").value }) });
+    const las = svar.body.getReader(), dek = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await las.read();
+      if (done) break;
+      buf += dek.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const rad = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!rad.trim()) continue;
+        const d = JSON.parse(rad);
+        if (d.kallor) { kallor = d.kallor; a.innerHTML = `<p class="tankande">Läser ${kallor.length} utdrag …</p>`; visaKallor(block, kallor); }
+        if (d.text) { text += d.text; a.innerHTML = renderaSvar(text); a.lastElementChild?.classList.add("markor"); }
+        if (d.fel) a.innerHTML += `<p class="tankande">Fel: ${esc(d.fel)}</p>`;
+      }
+    }
+    a.innerHTML = renderaSvar(text);
+  } catch (e) {
+    a.innerHTML = `<p class="tankande">Fel: ${esc(e.message)}. Körs server.py?</p>`;
+  }
+  $("#fragaknapp").disabled = false;
+  a.onclick = e => {
+    const r = e.target.closest(".ref");
+    if (!r) return;
+    const intervall = kallor.filter(k => k.kapitel === r.dataset.kid)
+      .map(k => [k.stycke, k.stycke + k.text.split("\n").length]);
+    oppnaKapitel(r.dataset.kid, intervall);
+  };
+}
+function visaKallor(block, kallor) {
+  const ordnade = [...kallor].sort((x, y) => x.bok.localeCompare(y.bok) || x.nr - y.nr || x.stycke - y.stycke);
+  block.querySelector(".kallor").innerHTML = `<details><summary>Utdrag som svaret bygger på (${kallor.length})</summary>` +
+    ordnade.map((k, i) => `<div class="kalla"><b>${esc(k.bok)}, kap ${k.nr} – ${esc(k.titel)}</b>
+      · <button class="lank" data-i="${i}">läs i sitt sammanhang</button>
+      <p>${esc(k.text.length > 600 ? k.text.slice(0, 600) + " …" : k.text)}</p></div>`).join("") + "</details>";
+  block.querySelector(".kallor").onclick = e => {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    const k = ordnade[+b.dataset.i];
+    oppnaKapitel(k.kapitel, [[k.stycke, k.stycke + k.text.split("\n").length]]);
+  };
+}
+
+/* ---------- Nätverk ---------- */
+const duk = $("#duk"), ctx = duk.getContext("2d");
+let noder = [], kanter = [], valdNod = null, hovNod = null, kamera = { x: 0, y: 0, z: 1 }, simVarme = 1, natIgang = false;
+
+function farg(namn) { return getComputedStyle(document.documentElement).getPropertyValue(namn).trim(); }
+function personerIBok(p, bok) {
+  if (!bok) return p.totalt;
+  return Object.entries(p.kapitel).filter(([k]) => KAPITEL[k]?.bok === bok).reduce((s, [, n]) => s + n, 0);
+}
+function byggNatverk() {
+  const bok = $("#natbok").value, min = +$("#natmin").value;
+  const gamla = Object.fromEntries(noder.map(n => [n.id, n]));
+  noder = KARTA.personer.map(p => ({ p, id: p.id, vikt: personerIBok(p, bok) }))
+    .filter(n => n.vikt >= min)
+    .map((n, i, alla) => {
+      const g = gamla[n.id];
+      const vinkel = i * 2.4, r = 40 + 14 * Math.sqrt(i);
+      return Object.assign(n, { x: g ? g.x : Math.cos(vinkel) * r, y: g ? g.y : Math.sin(vinkel) * r, vx: 0, vy: 0, r: 5 + 2.2 * Math.sqrt(n.vikt) });
+    });
+  const finns = Object.fromEntries(noder.map(n => [n.id, n]));
+  kanter = KARTA.relationer.filter(r => finns[r.a] && finns[r.b] &&
+      (!bok || r.kapitel.some(k => KAPITEL[k]?.bok === bok)))
+    .map(r => ({ r, a: finns[r.a], b: finns[r.b] }));
+  if (valdNod && !finns[valdNod.id]) valdNod = null;
+  simVarme = 1;
+}
+function natStart() {
+  if (!KARTA) return;
+  if (!natIgang) { natIgang = true; byggNatverk(); requestAnimationFrame(rita); }
+  storlek();
+}
+function storlek() {
+  const r = duk.getBoundingClientRect(), d = devicePixelRatio || 1;
+  duk.width = r.width * d; duk.height = r.height * d;
+}
+addEventListener("resize", () => natIgang && storlek());
+
+function simulera() {
+  if (simVarme < 0.005) return;
+  const k = 0.012 * simVarme;
+  for (let i = 0; i < noder.length; i++) {
+    const a = noder[i];
+    a.vx -= a.x * 0.002 * simVarme; a.vy -= a.y * 0.002 * simVarme;   // dragning mot mitten
+    for (let j = i + 1; j < noder.length; j++) {
+      const b = noder[j];
+      let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
+      const min = a.r + b.r + 26;
+      const f = (1800 / d2 + (d2 < min * min ? 1.5 : 0)) * simVarme;
+      const d = Math.sqrt(d2);
+      dx /= d; dy /= d;
+      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+    }
+  }
+  for (const e of kanter) {
+    const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.hypot(dx, dy) || 1;
+    const f = (d - 110) * k * Math.min(3, 0.6 + e.r.styrka * 0.15);
+    e.a.vx += dx / d * f; e.a.vy += dy / d * f; e.b.vx -= dx / d * f; e.b.vy -= dy / d * f;
+  }
+  for (const n of noder) {
+    if (n === dra?.nod) continue;
+    n.vx *= 0.82; n.vy *= 0.82;
+    n.x += Math.max(-20, Math.min(20, n.vx)); n.y += Math.max(-20, Math.min(20, n.vy));
+  }
+  simVarme *= 0.994;
+}
+function grannar(n) {
+  const s = new Set([n.id]);
+  for (const e of kanter) { if (e.a === n) s.add(e.b.id); if (e.b === n) s.add(e.a.id); }
+  return s;
+}
+function rita() {
+  if (!$("#natverk").classList.contains("vald")) { requestAnimationFrame(rita); return; }
+  simulera();
+  const d = devicePixelRatio || 1, W = duk.width / d, H = duk.height / d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.translate(W / 2 + kamera.x, H / 2 + kamera.y); ctx.scale(kamera.z, kamera.z);
+  const fokus = valdNod || hovNod, synliga = fokus ? grannar(fokus) : null;
+  const cEdge = farg("--edge"), cSerie = farg("--series-1"), cYta = farg("--surface-1") || "#fff",
+        cText = farg("--text-primary"), cAccent = farg("--accent"), cBg = farg("--bg");
+  // kanter
+  for (const e of kanter) {
+    const aktiv = fokus && (e.a === fokus || e.b === fokus);
+    ctx.globalAlpha = fokus && !aktiv ? 0.12 : aktiv ? 0.95 : 0.55;
+    ctx.strokeStyle = aktiv ? cAccent : cEdge;
+    ctx.lineWidth = (aktiv ? 1.5 : 1) * Math.min(4, 0.8 + e.r.styrka * 0.35) / kamera.z;
+    ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke();
+  }
+  // noder
+  for (const n of noder) {
+    ctx.globalAlpha = synliga && !synliga.has(n.id) ? 0.2 : 1;
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    ctx.fillStyle = n === valdNod ? cAccent : cSerie; ctx.fill();
+    ctx.lineWidth = 2 / kamera.z; ctx.strokeStyle = cBg; ctx.stroke();
+  }
+  // etiketter: de större, plus fokus och grannar
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  const minR = noder.length > 40 ? 12 : 0;
+  for (const n of noder) {
+    const visa = synliga ? synliga.has(n.id) : n.r >= minR;
+    if (!visa) continue;
+    ctx.globalAlpha = 1;
+    ctx.font = `${n === fokus ? "600 " : ""}${13 / kamera.z}px system-ui, sans-serif`;
+    ctx.lineWidth = 3 / kamera.z; ctx.strokeStyle = cBg; ctx.lineJoin = "round";
+    ctx.strokeText(n.p.namn, n.x, n.y + n.r + 3 / kamera.z);
+    ctx.fillStyle = cText; ctx.fillText(n.p.namn, n.x, n.y + n.r + 3 / kamera.z);
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(rita);
+}
+function tillVarld(ev) {
+  const r = duk.getBoundingClientRect();
+  return { x: (ev.clientX - r.left - r.width / 2 - kamera.x) / kamera.z, y: (ev.clientY - r.top - r.height / 2 - kamera.y) / kamera.z };
+}
+function nodVid(ev) {
+  const p = tillVarld(ev);
+  let bast = null, bd = Infinity;
+  for (const n of noder) {
+    const d = Math.hypot(n.x - p.x, n.y - p.y);
+    if (d < Math.max(n.r + 4, 10 / kamera.z) && d < bd) { bast = n; bd = d; }
+  }
+  return bast;
+}
+let dra = null;
+duk.addEventListener("mousedown", ev => {
+  const n = nodVid(ev);
+  dra = { nod: n, x: ev.clientX, y: ev.clientY, kx: kamera.x, ky: kamera.y, flyttat: false };
+  duk.style.cursor = "grabbing";
+});
+addEventListener("mousemove", ev => {
+  if (dra) {
+    if (Math.hypot(ev.clientX - dra.x, ev.clientY - dra.y) > 3) dra.flyttat = true;
+    if (dra.nod) { const p = tillVarld(ev); dra.nod.x = p.x; dra.nod.y = p.y; simVarme = Math.max(simVarme, 0.3); }
+    else { kamera.x = dra.kx + ev.clientX - dra.x; kamera.y = dra.ky + ev.clientY - dra.y; }
+    return;
+  }
+  if (ev.target !== duk) return;
+  const n = nodVid(ev);
+  hovNod = n;
+  duk.style.cursor = n ? "pointer" : "grab";
+  if (n) {
+    const rel = kanter.filter(e => e.a === n || e.b === n).length;
+    visaTips(`<b>${esc(n.p.namn)}</b><br><span class="d">${n.vikt} omnämnanden · ${Object.keys(n.p.kapitel).length} kapitel · ${rel} relationer</span>`, ev.clientX, ev.clientY);
+  } else {
+    const e = kantVid(ev);
+    if (e) visaTips(`<b>${esc(e.a.p.namn)} – ${esc(e.b.p.namn)}</b><br>${esc(e.r.alla_typer.join(", "))}<br><span class="d">${e.r.kapitel.length} kapitel</span>`, ev.clientX, ev.clientY);
+    else doljTips();
+  }
+});
+function kantVid(ev) {
+  const p = tillVarld(ev), tol = 5 / kamera.z;
+  for (const e of kanter) {
+    const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, l2 = dx * dx + dy * dy;
+    const t = Math.max(0, Math.min(1, ((p.x - e.a.x) * dx + (p.y - e.a.y) * dy) / l2));
+    if (Math.hypot(e.a.x + t * dx - p.x, e.a.y + t * dy - p.y) < tol) return e;
+  }
+  return null;
+}
+addEventListener("mouseup", ev => {
+  if (!dra) return;
+  if (!dra.flyttat && ev.target === duk) { valjPerson(dra.nod ? dra.nod.id : null); }
+  dra = null; duk.style.cursor = "grab";
+});
+duk.addEventListener("mouseleave", () => { hovNod = null; doljTips(); });
+duk.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const r = duk.getBoundingClientRect();
+  const mx = ev.clientX - r.left - r.width / 2, my = ev.clientY - r.top - r.height / 2;
+  const z = Math.max(0.25, Math.min(4, kamera.z * Math.exp(-ev.deltaY * 0.0015)));
+  kamera.x = mx - (mx - kamera.x) * z / kamera.z; kamera.y = my - (my - kamera.y) * z / kamera.z; kamera.z = z;
+}, { passive: false });
+$("#natmin").oninput = () => { $("#natminv").textContent = $("#natmin").value; byggNatverk(); };
+$("#natbok").onchange = byggNatverk;
+
+function valjPerson(id) {
+  valdNod = noder.find(n => n.id === id) || null;
+  const p = PERSONER[id];
+  if (!p) { $("#panel").innerHTML = `<p class="tom">Klicka på en person för att se mer.</p>`; return; }
+  const kaps = KARTA.kapitel;
+  const max = Math.max(...kaps.map(k => p.kapitel[k.id] || 0));
+  const rel = KARTA.relationer.filter(r => r.a === id || r.b === id)
+    .sort((x, y) => y.styrka - x.styrka);
+  const hand = KARTA.handelser.filter(h => h.personer.includes(id));
+  const forsta = kaps.find(k => p.kapitel[k.id]);
+  const bocker = [...new Set(kaps.map(k => k.bok))];
+  $("#panel").innerHTML = `
+    <h2 class="serif">${esc(p.namn)}</h2>
+    <div class="sub">${p.totalt} omnämnanden · först i ${esc(forsta.bok.toLowerCase())}, kap ${forsta.nr}${p.varianter.length > 1 ? "<br>Kallas även: " + esc(p.varianter.filter(v => v.toLowerCase() !== p.namn.toLowerCase()).join(", ")) : ""}</div>
+    ${p.sammanfattning ? `<p class="serif" style="font-size:16px">${esc(p.sammanfattning)}</p>` : `<p class="tom">${esc((p.beskrivningar || [])[0] || "")}</p>`}
+    <h3>Omnämnanden per kapitel</h3>
+    <div class="minirad">${kaps.map(k => { const n = p.kapitel[k.id] || 0;
+      return `<div class="${n ? "" : "noll"}" style="height:${n ? Math.max(3, 44 * n / max) : 2}px" data-kid="${esc(k.id)}" data-n="${n}" data-t="${esc(k.bok + ", kap " + k.nr + " – " + k.titel)}"></div>`; }).join("")}</div>
+    <div class="minietiketter">${bocker.map(b => `<span>${esc(b)}</span>`).join("")}</div>
+    <h3>Relationer (${rel.length})</h3>
+    ${rel.length ? `<ul>${rel.slice(0, 20).map(r => { const o = PERSONER[r.a === id ? r.b : r.a];
+      return `<li><button class="lank" data-pid="${esc(o.id)}">${esc(o.namn)}</button> – ${esc(r.alla_typer.join(", "))}</li>`; }).join("")}</ul>` : `<p class="tom">Inga hittade.</p>`}
+    <h3>Händelser (${hand.length})</h3>
+    ${hand.length ? `<ul>${hand.slice(0, 30).map(h => `<li><button class="lank" data-kid="${esc(h.kapitel)}">${esc(KAPITEL[h.kapitel].bok.replace("Bok ", "B"))}:${KAPITEL[h.kapitel].nr}</button> ${esc(h.beskrivning)}</li>`).join("")}</ul>` : `<p class="tom">Inga hittade.</p>`}`;
+  const mini = $("#panel .minirad");
+  mini.onmousemove = e => { const d = e.target.dataset; if (d.t) visaTips(`<b>${esc(d.t)}</b><br>${d.n} omnämnanden`, e.clientX, e.clientY); };
+  mini.onmouseleave = doljTips;
+  $("#panel").onclick = e => {
+    const b = e.target.closest("[data-pid],[data-kid]");
+    if (!b) return;
+    if (b.dataset.pid) valjPerson(b.dataset.pid);
+    else oppnaKapitel(b.dataset.kid, [], p.varianter);
+  };
+}
+
+/* ---------- Matris ---------- */
+function steg(n) { return n <= 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 8 ? 3 : n < 16 ? 4 : n < 32 ? 5 : n < 64 ? 6 : 7; }
+function byggMatris() {
+  const kaps = KARTA.kapitel, bocker = [...new Set(kaps.map(k => k.bok))];
+  const urval = KARTA.personer.slice(0, 45).sort((a, b) => forstaIndex(a) - forstaIndex(b) || b.totalt - a.totalt);
+  function forstaIndex(p) { return kaps.findIndex(k => p.kapitel[k.id]); }
+  const perBok = b => kaps.filter(k => k.bok === b);
+  let h = `<h2 class="serif">Vem finns var</h2>
+    <p class="forklaring">De ${urval.length} personer som nämns mest, i den ordning de dyker upp. Varje ruta är ett kapitel; ju mörkare, desto oftare nämns personen där. Klicka på en ruta för att läsa kapitlet med namnen markerade.</p>
+    <div class="filterrad" style="margin-bottom:14px">
+      <div class="skala">färre ${[1,2,3,4,5,6,7].map(s => `<span class="r" style="background:var(--seq${s})"></span>`).join("")} fler</div>
+      <span class="tom">(1, 2–3, 4–7, 8–15, 16–31, 32–63, 64+)</span>
+      <label><input type="checkbox" id="siffror"> visa antal</label>
+    </div>
+    <table class="m dolj-siffror" id="mtab"><thead><tr><th></th>`;
+  bocker.forEach((b, i) => { if (i) h += `<th class="gap"></th>`; h += `<th class="bok" colspan="${perBok(b).length}">${esc(b)}</th>`; });
+  h += `</tr><tr><th></th>`;
+  bocker.forEach((b, i) => { if (i) h += `<th class="gap"></th>`; perBok(b).forEach(k => h += `<th class="kap" data-kid="${esc(k.id)}" data-t="${esc(k.titel)}">${k.nr}</th>`); });
+  h += `</tr></thead><tbody>`;
+  for (const p of urval) {
+    h += `<tr><th class="namn" data-pid="${esc(p.id)}">${esc(p.namn)}</th>`;
+    bocker.forEach((b, i) => {
+      if (i) h += `<td class="gap"></td>`;
+      perBok(b).forEach(k => { const n = p.kapitel[k.id] || 0;
+        h += `<td class="s${steg(n)}" data-pid="${esc(p.id)}" data-kid="${esc(k.id)}" data-n="${n}">${n || ""}</td>`; });
+    });
+    h += `</tr>`;
+  }
+  $("#matrisinnehall").innerHTML = h + `</tbody></table>`;
+  $("#siffror").onchange = e => $("#mtab").classList.toggle("dolj-siffror", !e.target.checked);
+  const tab = $("#mtab");
+  tab.onmousemove = e => {
+    const c = e.target.closest("td[data-kid], th.kap");
+    if (!c) return doljTips();
+    const k = KAPITEL[c.dataset.kid];
+    if (c.tagName === "TH") return visaTips(`<b>${esc(k.bok)}, kap ${k.nr}</b><br>${esc(k.titel)}<br><span class="d">${k.ord.toLocaleString("sv")} ord</span>`, e.clientX, e.clientY);
+    visaTips(`<b>${esc(PERSONER[c.dataset.pid].namn)}</b><br>${esc(k.bok)}, kap ${k.nr} – ${esc(k.titel)}<br><span class="d">${c.dataset.n} omnämnanden</span>`, e.clientX, e.clientY);
+  };
+  tab.onmouseleave = doljTips;
+  tab.onclick = e => {
+    const c = e.target.closest("[data-kid],[data-pid]");
+    if (!c) return;
+    if (c.dataset.kid) oppnaKapitel(c.dataset.kid, [], c.dataset.pid ? PERSONER[c.dataset.pid].varianter : []);
+    else { visaFlik("natverk"); setTimeout(() => valjPerson(c.dataset.pid), 50); }
+  };
+}
+
+/* ---------- Händelser ---------- */
+function byggHandelser() {
+  const val = KARTA.personer.slice(0, 40);
+  let h = `<h2 class="serif">Händelser kapitel för kapitel</h2>
+    <p class="forklaring">De viktigaste händelserna i varje del av manuset, som språkmodellen uppfattade dem. Kontrollera mot texten – modellen kan missförstå.</p>
+    <div class="filterrad"><label>Visa bara händelser med <select id="hperson"><option value="">alla personer</option>${val.map(p => `<option value="${esc(p.id)}">${esc(p.namn)}</option>`).join("")}</select></label></div><div id="hlista"></div>`;
+  $("#handelseinnehall").innerHTML = h;
+  const rita = () => {
+    const pid = $("#hperson").value;
+    let ut = "", bok = null;
+    for (const k of KARTA.kapitel) {
+      const hs = KARTA.handelser.filter(x => x.kapitel === k.id && (!pid || x.personer.includes(pid)));
+      if (!hs.length) continue;
+      if (k.bok !== bok) { bok = k.bok; ut += `<div class="bokrubrik">${esc(bok)}</div>`; }
+      ut += `<div class="kapblock"><h3 class="serif"><small>Kap ${k.nr}</small><span class="ref" data-kid="${esc(k.id)}">${esc(k.titel)}</span></h3><ul>` +
+        hs.map(x => `<li>${esc(x.beskrivning)}${x.personer.map(p => PERSONER[p] ? `<span class="chip" data-pid="${esc(p)}">${esc(PERSONER[p].namn)}</span>` : "").join("")}</li>`).join("") + `</ul></div>`;
+    }
+    $("#hlista").innerHTML = ut || `<p class="tom">Inga händelser.</p>`;
+  };
+  $("#hperson").onchange = rita;
+  $("#hlista").onclick = e => {
+    const c = e.target.closest("[data-pid],[data-kid]");
+    if (!c) return;
+    if (c.dataset.pid) { $("#hperson").value = c.dataset.pid; rita(); window.scrollTo(0, 0); $("#handelser").scrollTop = 0; }
+    else oppnaKapitel(c.dataset.kid, [], pid() ? PERSONER[pid()].varianter : []);
+  };
+  const pid = () => $("#hperson").value;
+  rita();
+}
+
+/* ---------- start ---------- */
+(async function start() {
+  INFO = await fetch("/api/info").then(r => r.json());
+  INFO.kapitel.forEach(x => KAPITEL[x.id] = x);
+  const val = INFO.bocker.map(b => `<option>${esc(b)}</option>`).join("");
+  $("#fragabok").innerHTML += val;
+  $("#natbok").innerHTML += val;
+  const k = await fetch("/api/karta");
+  if (!k.ok) {
+    const miss = `<div class="saknas">Kartan är inte framräknad än. Kör <code>python kartlagg.py</code> och ladda om sidan.</div>`;
+    $("#matrisinnehall").innerHTML = $("#handelseinnehall").innerHTML = miss;
+    $("#natverk .yta").innerHTML = miss;
+    $("#info").textContent = `${INFO.modell} · ${INFO.bitar} textbitar`;
+    return;
+  }
+  KARTA = await k.json();
+  KARTA.personer.forEach(p => PERSONER[p.id] = p);
+  $("#info").textContent = `${INFO.modell} · ${KARTA.personer.length} personer · karta från ${KARTA.skapad}`;
+  byggMatris();
+  byggHandelser();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "manuslabbet",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["server.py", "--ingen-webblasare"],
+      "port": 8765
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "_kommentar": "Kopiera till config.json och ange dina egna filer. config.json checkas inte in.",
+  "bocker": [
+    {
+      "namn": "Bok ett",
+      "filer": ["C:/sökväg/till/bok_ett_sammanslagen.docx"]
+    },
+    {
+      "namn": "Bok två",
+      "filer": ["C:/sökväg/till/bok2_kap01.docx", "C:/sökväg/till/bok2_kap02.docx"]
+    }
+  ],
+  "chattmodell": "gemma4:12b",
+  "embeddingmodell": "bge-m3",
+  "ollama": "http://localhost:11434"
+}

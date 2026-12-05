@@ -1,0 +1,5 @@
+# Manuset och allt som räknas fram ur det stannar på datorn.
+data/
+config.json
+__pycache__/
+*.pyc
