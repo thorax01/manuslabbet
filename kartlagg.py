@@ -91,94 +91,101 @@ def las_bitar(cfg, kapitel):
 
 
 # ---------- sammanslagning ----------
+#
+# Bara egennamn räknas: ett namn måste stå med stor bokstav mitt i en mening någonstans
+# i manuset. Ett namn slås ihop med ett längre namn bara om alla dess ord finns i det
+# (eller är förkortningar av dem), t.ex. "Al" -> "Albert Berg". Är det tvetydigt
+# (två personer passar) blir namnet en egen person. Rollord som "gubben" och "mamma" binder alltså
+# aldrig ihop olika personer.
 
-def nyckel_for(namn):
-    return re.sub(r"\s+", " ", namn.strip().lower())
-
-
-class Namn:
-    """Union-find över namn som syftar på samma person."""
-    def __init__(self):
-        self.far = {}
-
-    def hitta(self, x):
-        self.far.setdefault(x, x)
-        while self.far[x] != x:
-            self.far[x] = self.far[self.far[x]]
-            x = self.far[x]
-        return x
-
-    def foren(self, a, b):
-        ra, rb = self.hitta(a), self.hitta(b)
-        if ra != rb:
-            self.far[rb] = ra
+ORD = re.compile(r"[^\W\d_][\w\-]*")
 
 
-GRUPP_SCHEMA = {
-    "type": "object",
-    "properties": {"grupper": {"type": "array", "items": {
-        "type": "array", "items": {"type": "string"}}}},
-    "required": ["grupper"],
-}
+def ord_i(namn):
+    return [t.lower() for t in ORD.findall(namn)]
 
 
-def slå_ihop_namn(cfg, resultat):
-    namn = Namn()
-    beskr = defaultdict(list)
-    for _, svar in resultat:
-        for p in svar["personer"]:
-            k = nyckel_for(p["namn"])
-            if not k:
-                continue
-            namn.hitta(k)
-            for alt in p.get("andra_namn", []):
-                ka = nyckel_for(alt)
-                # Korta ord som "han", "mamma" eller titlar binder ihop fel personer.
-                if len(ka) > 2 and ka not in ("mamma", "pappa", "doktorn", "terapeuten"):
-                    namn.foren(k, ka)
-            beskr[k].append(p["beskrivning"])
-
-    # Låt modellen slå ihop det som återstår (t.ex. "Anna" och "Anna Berg").
-    grupper = defaultdict(set)
-    for k in list(namn.far):
-        grupper[namn.hitta(k)].add(k)
-    lista = sorted(" / ".join(sorted(g)) for g in grupper.values())
-    prompt = ("Här är namn på personer ur en roman. Varje rad är redan en person (namn "
-              "separerade med /). Ange vilka rader som säkert syftar på samma person, t.ex. "
-              "när en rad bara har förnamnet och en annan hela namnet. Returnera bara "
-              "grupper med två eller fler rader, med raderna exakt som de står. "
-              "Slå inte ihop olika personer som bara delar efternamn.\n\n" + "\n".join(lista))
-    try:
-        svar = manus.chatt(cfg, [{"role": "user", "content": prompt}], schema=GRUPP_SCHEMA)
-        for grupp in svar["grupper"]:
-            delar = [d for rad in grupp for d in rad.split(" / ")]
-            delar = [nyckel_for(d) for d in delar if nyckel_for(d) in namn.far]
-            for d in delar[1:]:
-                namn.foren(delar[0], d)
-    except Exception as e:  # sammanslagningen är en bonus
-        print("  (namnsammanslagning med modellen misslyckades:", e, ")")
-    return namn, beskr
-
-
-def visningsnamn(varianter, raknat):
-    # Det längsta namnet bland dem som faktiskt förekommer ofta.
-    ofta = [v for v in varianter if raknat.get(v, 0) > 0] or list(varianter)
-    return max(ofta, key=lambda v: (len(v.split()), raknat.get(v, 0)))
-
-
-def rakna_forekomster(kapitel, varianter):
-    """Antal gånger något av namnen står i varje kapitel (hela ord, skiftlägesokänsligt)."""
-    m = re.compile(r"\b(" + "|".join(re.escape(v) for v in sorted(varianter, key=len, reverse=True))
-                   + r")(s)?\b", re.IGNORECASE)
-    per_kap, per_var = {}, Counter()
+def egennamn_i_texten(kapitel):
+    """Ord med stor bokstav som står efter ett annat ord (alltså inte först i en mening)."""
+    raknat = Counter()
     for kap in kapitel:
-        text = "\n".join(kap["stycken"])
-        hitt = m.findall(text)
+        for st in kap["stycken"]:
+            for m in re.finditer(r"(?<=[\w,;] )([A-ZÅÄÖÉ][\w\-]*)", st):
+                raknat[m.group(1)] += 1
+    return raknat
+
+
+PARTIKLAR = {"von", "af", "de", "van", "der", "la", "le", "di", "da"}
+
+
+def giltigt(namn, egen):
+    """Ett egennamn: alla ord med stor bokstav (utom adelspartiklar), minst två bokstäver,
+    och något av orden står med stor bokstav mitt i en mening i manuset.
+    "Thomas pappa" eller "Tomas (i Bibeln)" är beskrivningar, inte namn."""
+    if re.search(r"[()\[\]]", namn):
+        return False
+    toks = ORD.findall(namn)
+    if not toks or any(not t[0].isupper() and t.lower() not in PARTIKLAR for t in toks):
+        return False
+    stora = [t for t in toks if t[0].isupper()]
+    if all(len(t) < 2 for t in stora):
+        return False
+    return any(egen.get(t, 0) > 0 for t in stora)
+
+
+def passar(toks, kanon_toks):
+    return all(any(x == k or (len(x) >= 3 and k.startswith(x)) for k in kanon_toks) for x in toks)
+
+
+class Personregister:
+    def __init__(self, resultat, egen):
+        former = Counter()
+        for _, svar in resultat:
+            for p in svar["personer"]:
+                for n in [p["namn"]] + list(p.get("andra_namn", [])):
+                    n = re.sub(r"\s+", " ", n.strip())
+                    if giltigt(n, egen):
+                        former[n] += 1
+        self.kanon = []          # [{id, toks, former}]
+        self.form_till = {}      # form (gemener) -> kanon-index
+        for n in sorted(former, key=lambda n: (-len(ord_i(n)), -former[n])):
+            if n.lower() in self.form_till:
+                continue
+            t = ord_i(n)
+            kand = [i for i, k in enumerate(self.kanon) if passar(t, k["toks"])]
+            if len(kand) == 1:
+                self.kanon[kand[0]]["former"].add(n)
+                self.form_till[n.lower()] = kand[0]
+            else:
+                # Ny person – även när namnet är tvetydigt (passar flera), hellre en
+                # person för mycket än två som slås ihop fel.
+                self.kanon.append({"id": n.lower(), "toks": t, "former": {n}})
+                self.form_till[n.lower()] = len(self.kanon) - 1
+
+    def hitta(self, namn):
+        """Kanoniskt id för ett namn ur modellens svar, eller None."""
+        n = re.sub(r"\s+", " ", (namn or "").strip())
+        if n.lower() in self.form_till:
+            return self.kanon[self.form_till[n.lower()]]["id"]
+        t = ord_i(n)
+        if not t or not n[:1].isupper():
+            return None
+        kand = [k for k in self.kanon if passar(t, k["toks"])]
+        return kand[0]["id"] if len(kand) == 1 else None
+
+
+def rakna_forekomster(kapitel, former):
+    """Antal gånger något av namnen står i varje kapitel (hela ord, stor bokstav som i namnet)."""
+    m = re.compile(r"\b(" + "|".join(re.escape(v) for v in sorted(former, key=len, reverse=True))
+                   + r")(s)?\b")
+    per_kap, per_form = {}, Counter()
+    for kap in kapitel:
+        hitt = m.findall("\n".join(kap["stycken"]))
         if hitt:
             per_kap[kap["id"]] = len(hitt)
             for h, _ in hitt:
-                per_var[h.lower()] += 1
-    return per_kap, per_var
+                per_form[h] += 1
+    return per_kap, per_form
 
 
 def main():
@@ -186,26 +193,30 @@ def main():
     kapitel = manus.las_json(manus.MANUS_JSON)
     resultat = las_bitar(cfg, kapitel)
     print("Slår ihop namn ...")
-    namn, beskr = slå_ihop_namn(cfg, resultat)
+    reg = Personregister(resultat, egennamn_i_texten(kapitel))
 
-    grupper = defaultdict(set)
-    for k in list(namn.far):
-        grupper[namn.hitta(k)].add(k)
+    beskr = defaultdict(list)
+    for _, svar in resultat:
+        for p in svar["personer"]:
+            pid = reg.hitta(p["namn"])
+            if pid and p["beskrivning"].strip():
+                beskr[pid].append(p["beskrivning"].strip())
 
     personer = {}
-    for rot, varianter in grupper.items():
-        per_kap, per_var = rakna_forekomster(kapitel, varianter)
+    for k in reg.kanon:
+        per_kap, per_form = rakna_forekomster(kapitel, k["former"])
         totalt = sum(per_kap.values())
         if totalt == 0:
             continue
-        namn_visas = visningsnamn(varianter, per_var).title()
-        personer[rot] = {
-            "id": rot,
-            "namn": namn_visas,
-            "varianter": sorted(varianter),
+        # Visa den form som används mest (oftast förnamnet).
+        visas = max(k["former"], key=lambda f: (per_form.get(f, 0), len(f)))
+        personer[k["id"]] = {
+            "id": k["id"],
+            "namn": visas,
+            "varianter": sorted(k["former"], key=lambda f: -per_form.get(f, 0)),
             "kapitel": per_kap,
             "totalt": totalt,
-            "beskrivningar": [b for v in varianter for b in beskr.get(v, [])],
+            "beskrivningar": beskr.get(k["id"], []),
         }
 
     # Relationer och händelser
@@ -213,14 +224,14 @@ def main():
     handelser = []
     for kap, svar in resultat:
         for r in svar["relationer"]:
-            a, b = namn.hitta(nyckel_for(r["a"])), namn.hitta(nyckel_for(r["b"]))
-            if a == b or a not in personer or b not in personer:
+            a, b = reg.hitta(r["a"]), reg.hitta(r["b"])
+            if not a or not b or a == b or a not in personer or b not in personer:
                 continue
             nyckel = tuple(sorted((a, b)))
             relationer[nyckel]["typer"][r["typ"].strip().lower()] += 1
             relationer[nyckel]["kapitel"].add(kap["id"])
         for h in svar["handelser"]:
-            inbl = sorted({namn.hitta(nyckel_for(p)) for p in h["personer"]} & set(personer))
+            inbl = sorted({reg.hitta(p) for p in h["personer"]} & set(personer))
             handelser.append({"kapitel": kap["id"], "beskrivning": h["beskrivning"], "personer": inbl})
 
     # Sammanfattning per huvudperson (de 25 som förekommer mest)

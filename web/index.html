@@ -134,6 +134,9 @@ aside.panel li { margin: 3px 0; }
 .minirad div.noll { background: var(--surface-2); height: 2px !important; }
 .minietiketter { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
 
+// "B1 k3" = bok 1, kapitel 3
+function kort(kid) { const k = KAPITEL[kid]; return `B${INFO.bocker.indexOf(k.bok) + 1} k${k.nr}`; }
+
 /* ---------- Matris ---------- */
 #matris .wrap { padding: 24px; }
 #matris h2, #handelser h2 { margin: 0 0 4px; font-size: 22px; }
@@ -384,7 +387,7 @@ function visaKallor(block, kallor) {
 
 /* ---------- Nätverk ---------- */
 const duk = $("#duk"), ctx = duk.getContext("2d");
-let noder = [], kanter = [], valdNod = null, hovNod = null, kamera = { x: 0, y: 0, z: 1 }, simVarme = 1, natIgang = false;
+let autoZoom = true, noder = [], kanter = [], valdNod = null, hovNod = null, kamera = { x: 0, y: 0, z: 1 }, simVarme = 1, natIgang = false;
 
 function farg(namn) { return getComputedStyle(document.documentElement).getPropertyValue(namn).trim(); }
 function personerIBok(p, bok) {
@@ -399,7 +402,7 @@ function byggNatverk() {
     .map((n, i, alla) => {
       const g = gamla[n.id];
       const vinkel = i * 2.4, r = 40 + 14 * Math.sqrt(i);
-      return Object.assign(n, { x: g ? g.x : Math.cos(vinkel) * r, y: g ? g.y : Math.sin(vinkel) * r, vx: 0, vy: 0, r: 5 + 2.2 * Math.sqrt(n.vikt) });
+      return Object.assign(n, { x: g ? g.x : Math.cos(vinkel) * r, y: g ? g.y : Math.sin(vinkel) * r, vx: 0, vy: 0, r: 4 + 1.15 * Math.sqrt(n.vikt) });
     });
   const finns = Object.fromEntries(noder.map(n => [n.id, n]));
   kanter = KARTA.relationer.filter(r => finns[r.a] && finns[r.b] &&
@@ -428,16 +431,22 @@ function simulera() {
     for (let j = i + 1; j < noder.length; j++) {
       const b = noder[j];
       let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
-      const min = a.r + b.r + 26;
-      const f = (1800 / d2 + (d2 < min * min ? 1.5 : 0)) * simVarme;
       const d = Math.sqrt(d2);
       dx /= d; dy /= d;
+      const f = 2600 / d2 * simVarme;
       a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+      // kollision: cirklar (plus plats för namnet) får inte överlappa
+      const min = a.r + b.r + 18;
+      if (d < min) {
+        const knuff = (min - d) * 0.5;
+        if (a !== dra?.nod) { a.x += dx * knuff; a.y += dy * knuff; }
+        if (b !== dra?.nod) { b.x -= dx * knuff; b.y -= dy * knuff; }
+      }
     }
   }
   for (const e of kanter) {
     const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.hypot(dx, dy) || 1;
-    const f = (d - 110) * k * Math.min(3, 0.6 + e.r.styrka * 0.15);
+    const f = (d - (e.a.r + e.b.r + 90)) * k * Math.min(3, 0.6 + e.r.styrka * 0.15);
     e.a.vx += dx / d * f; e.a.vy += dy / d * f; e.b.vx -= dx / d * f; e.b.vy -= dy / d * f;
   }
   for (const n of noder) {
@@ -456,6 +465,15 @@ function rita() {
   if (!$("#natverk").classList.contains("vald")) { requestAnimationFrame(rita); return; }
   simulera();
   const d = devicePixelRatio || 1, W = duk.width / d, H = duk.height / d;
+  if (autoZoom && noder.length) {
+    // Anpassa zoomen så att hela nätverket syns (tills man själv zoomar/panorerar).
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const n of noder) { x0 = Math.min(x0, n.x - n.r); x1 = Math.max(x1, n.x + n.r); y0 = Math.min(y0, n.y - n.r); y1 = Math.max(y1, n.y + n.r + 18); }
+    const z = Math.min(2.2, (W - 80) / (x1 - x0 || 1), (H - 130) / (y1 - y0 || 1));
+    kamera.z += (z - kamera.z) * 0.08;
+    kamera.x += (-(x0 + x1) / 2 * kamera.z - kamera.x) * 0.08;
+    kamera.y += (30 - (y0 + y1) / 2 * kamera.z - kamera.y) * 0.08;
+  }
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, W, H);
   ctx.translate(W / 2 + kamera.x, H / 2 + kamera.y); ctx.scale(kamera.z, kamera.z);
@@ -479,7 +497,7 @@ function rita() {
   }
   // etiketter: de större, plus fokus och grannar
   ctx.textAlign = "center"; ctx.textBaseline = "top";
-  const minR = noder.length > 40 ? 12 : 0;
+  const minR = noder.length > 40 ? 9 : 0;
   for (const n of noder) {
     const visa = synliga ? synliga.has(n.id) : n.r >= minR;
     if (!visa) continue;
@@ -515,7 +533,7 @@ addEventListener("mousemove", ev => {
   if (dra) {
     if (Math.hypot(ev.clientX - dra.x, ev.clientY - dra.y) > 3) dra.flyttat = true;
     if (dra.nod) { const p = tillVarld(ev); dra.nod.x = p.x; dra.nod.y = p.y; simVarme = Math.max(simVarme, 0.3); }
-    else { kamera.x = dra.kx + ev.clientX - dra.x; kamera.y = dra.ky + ev.clientY - dra.y; }
+    else { autoZoom = false; kamera.x = dra.kx + ev.clientX - dra.x; kamera.y = dra.ky + ev.clientY - dra.y; }
     return;
   }
   if (ev.target !== duk) return;
@@ -548,13 +566,14 @@ addEventListener("mouseup", ev => {
 duk.addEventListener("mouseleave", () => { hovNod = null; doljTips(); });
 duk.addEventListener("wheel", ev => {
   ev.preventDefault();
+  autoZoom = false;
   const r = duk.getBoundingClientRect();
   const mx = ev.clientX - r.left - r.width / 2, my = ev.clientY - r.top - r.height / 2;
   const z = Math.max(0.25, Math.min(4, kamera.z * Math.exp(-ev.deltaY * 0.0015)));
   kamera.x = mx - (mx - kamera.x) * z / kamera.z; kamera.y = my - (my - kamera.y) * z / kamera.z; kamera.z = z;
 }, { passive: false });
-$("#natmin").oninput = () => { $("#natminv").textContent = $("#natmin").value; byggNatverk(); };
-$("#natbok").onchange = byggNatverk;
+$("#natmin").oninput = () => { $("#natminv").textContent = $("#natmin").value; autoZoom = true; byggNatverk(); };
+$("#natbok").onchange = () => { autoZoom = true; byggNatverk(); };
 
 function valjPerson(id) {
   valdNod = noder.find(n => n.id === id) || null;
@@ -579,7 +598,7 @@ function valjPerson(id) {
     ${rel.length ? `<ul>${rel.slice(0, 20).map(r => { const o = PERSONER[r.a === id ? r.b : r.a];
       return `<li><button class="lank" data-pid="${esc(o.id)}">${esc(o.namn)}</button> – ${esc(r.alla_typer.join(", "))}</li>`; }).join("")}</ul>` : `<p class="tom">Inga hittade.</p>`}
     <h3>Händelser (${hand.length})</h3>
-    ${hand.length ? `<ul>${hand.slice(0, 30).map(h => `<li><button class="lank" data-kid="${esc(h.kapitel)}">${esc(KAPITEL[h.kapitel].bok.replace("Bok ", "B"))}:${KAPITEL[h.kapitel].nr}</button> ${esc(h.beskrivning)}</li>`).join("")}</ul>` : `<p class="tom">Inga hittade.</p>`}`;
+    ${hand.length ? `<ul>${hand.slice(0, 30).map(h => `<li><button class="lank" data-kid="${esc(h.kapitel)}">${kort(h.kapitel)}</button> ${esc(h.beskrivning)}</li>`).join("")}</ul>` : `<p class="tom">Inga hittade.</p>`}`;
   const mini = $("#panel .minirad");
   mini.onmousemove = e => { const d = e.target.dataset; if (d.t) visaTips(`<b>${esc(d.t)}</b><br>${d.n} omnämnanden`, e.clientX, e.clientY); };
   mini.onmouseleave = doljTips;
