@@ -58,4 +58,8 @@ Det går också att fråga direkt i terminalen: `python sok.py "Vem är berätta
 - `server.py` + `web/index.html` – webbsidan (bara standardbiblioteket, inga externa skript)
 - `data/` – allt som räknas fram ur manuset. Checkas **inte** in, liksom `config.json`.
 
+Slår kartan ihop två olika personer (t.ex. "Per" och "Pernilla", eftersom det ena ser ut
+som en förkortning av det andra), lägg paret i `olika_personer` i `config.json` och kör
+`python kartlagg.py` igen – det går fort, eftersom bara sammanslagningen görs om.
+
 Byt modell i `config.json` (`chattmodell`). Större modeller svarar bättre men långsammare.

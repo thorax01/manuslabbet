@@ -138,7 +138,9 @@ def passar(toks, kanon_toks):
 
 
 class Personregister:
-    def __init__(self, resultat, egen):
+    def __init__(self, resultat, egen, olika=()):
+        # Par av namn som aldrig får slås ihop (config.json: "olika_personer").
+        self.olika = {frozenset((a.lower(), b.lower())) for a, b in olika}
         former = Counter()
         for _, svar in resultat:
             for p in svar["personer"]:
@@ -152,7 +154,8 @@ class Personregister:
             if n.lower() in self.form_till:
                 continue
             t = ord_i(n)
-            kand = [i for i, k in enumerate(self.kanon) if passar(t, k["toks"])]
+            kand = [i for i, k in enumerate(self.kanon)
+                    if passar(t, k["toks"]) and self.far_slas_ihop(n, k)]
             if len(kand) == 1:
                 self.kanon[kand[0]]["former"].add(n)
                 self.form_till[n.lower()] = kand[0]
@@ -162,6 +165,9 @@ class Personregister:
                 self.kanon.append({"id": n.lower(), "toks": t, "former": {n}})
                 self.form_till[n.lower()] = len(self.kanon) - 1
 
+    def far_slas_ihop(self, namn, k):
+        return not any(frozenset((namn.lower(), f.lower())) in self.olika for f in k["former"])
+
     def hitta(self, namn):
         """Kanoniskt id för ett namn ur modellens svar, eller None."""
         n = re.sub(r"\s+", " ", (namn or "").strip())
@@ -170,7 +176,7 @@ class Personregister:
         t = ord_i(n)
         if not t or not n[:1].isupper():
             return None
-        kand = [k for k in self.kanon if passar(t, k["toks"])]
+        kand = [k for k in self.kanon if passar(t, k["toks"]) and self.far_slas_ihop(n, k)]
         return kand[0]["id"] if len(kand) == 1 else None
 
 
@@ -193,7 +199,7 @@ def main():
     kapitel = manus.las_json(manus.MANUS_JSON)
     resultat = las_bitar(cfg, kapitel)
     print("Slår ihop namn ...")
-    reg = Personregister(resultat, egennamn_i_texten(kapitel))
+    reg = Personregister(resultat, egennamn_i_texten(kapitel), cfg.get("olika_personer", []))
 
     beskr = defaultdict(list)
     for _, svar in resultat:

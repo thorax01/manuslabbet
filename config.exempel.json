@@ -3,12 +3,24 @@
   "bocker": [
     {
       "namn": "Bok ett",
-      "filer": ["C:/sökväg/till/bok_ett_sammanslagen.docx"]
+      "filer": [
+        "C:/sökväg/till/bok_ett_sammanslagen.docx"
+      ]
     },
     {
       "namn": "Bok två",
-      "filer": ["C:/sökväg/till/bok2_kap01.docx", "C:/sökväg/till/bok2_kap02.docx"]
+      "filer": [
+        "C:/sökväg/till/bok2_kap01.docx",
+        "C:/sökväg/till/bok2_kap02.docx"
+      ]
     }
+  ],
+  "_olika_personer": "Namnpar som aldrig ska slås ihop, t.ex. när ett namn ser ut som en förkortning av ett annat men är en annan person.",
+  "olika_personer": [
+    [
+      "Per",
+      "Pernilla"
+    ]
   ],
   "chattmodell": "gemma4:12b",
   "embeddingmodell": "bge-m3",
