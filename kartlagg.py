@@ -121,7 +121,7 @@ PARTIKLAR = {"von", "af", "de", "van", "der", "la", "le", "di", "da"}
 def giltigt(namn, egen):
     """Ett egennamn: alla ord med stor bokstav (utom adelspartiklar), minst två bokstäver,
     och något av orden står med stor bokstav mitt i en mening i manuset.
-    "Thomas pappa" eller "Tomas (i Bibeln)" är beskrivningar, inte namn."""
+    "Annas pappa" eller "Per (i Bibeln)" är beskrivningar, inte namn."""
     if re.search(r"[()\[\]]", namn):
         return False
     toks = ORD.findall(namn)
