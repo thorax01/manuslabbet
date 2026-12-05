@@ -61,6 +61,8 @@ nav button {
 nav button:hover { color: var(--text-primary); }
 nav button.vald { color: var(--text-primary); border-bottom-color: var(--accent); }
 header .info { margin-left: auto; color: var(--text-secondary); font-size: 13px; }
+header .avsluta { font-size: 13px; color: var(--text-secondary); }
+header .avsluta:hover { color: var(--accent); }
 main { flex: 1; min-height: 0; position: relative; }
 .flik { position: absolute; inset: 0; overflow: auto; display: none; }
 .flik.vald { display: block; }
@@ -206,6 +208,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
     <button data-flik="handelser">Händelser</button>
   </nav>
   <div class="info" id="info"></div>
+  <button class="lank avsluta" id="avsluta" title="Stänger Manuslabbet (servern på datorn)">Avsluta</button>
 </header>
 <main>
   <section class="flik vald" id="fraga">
@@ -686,6 +689,13 @@ function byggHandelser() {
   const pid = () => $("#hperson").value;
   rita();
 }
+
+/* ---------- avsluta ---------- */
+$("#avsluta").onclick = async () => {
+  try { await fetch("/api/avsluta", { method: "POST" }); } catch (e) {}
+  document.body.innerHTML = `<div class="saknas"><h2 class="serif">Manuslabbet är avslutat</h2>
+    <p>Du kan stänga fliken. Starta igen med ikonen på skrivbordet.</p></div>`;
+};
 
 /* ---------- start ---------- */
 (async function start() {

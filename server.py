@@ -3,8 +3,13 @@ http://localhost:8765
 """
 import json
 import os
+import shutil
+import socket
+import subprocess
 import sys
 import threading
+import time
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -61,6 +66,10 @@ class Hanterare(BaseHTTPRequestHandler):
         self.skicka(404, {"fel": "finns inte"})
 
     def do_POST(self):
+        if self.path == "/api/avsluta":
+            self.skicka(200, {"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         if self.path != "/api/fraga":
             return self.skicka(404, {"fel": "finns inte"})
         langd = int(self.headers.get("Content-Length", 0))
@@ -91,14 +100,50 @@ class Hanterare(BaseHTTPRequestHandler):
             rad({"fel": str(e)})
 
 
+def redan_igang():
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", PORT)) == 0
+
+
+def se_till_att_ollama_kor(cfg):
+    """Startar Ollama i bakgrunden om det inte redan körs."""
+    def svarar():
+        try:
+            urllib.request.urlopen(cfg["ollama"].rstrip("/") + "/api/version", timeout=2).close()
+            return True
+        except OSError:
+            return False
+    if svarar():
+        return
+    exe = shutil.which("ollama") or os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
+    if not os.path.exists(exe):
+        print("Hittar inte Ollama – starta det själv.")
+        return
+    subprocess.Popen([exe, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    for _ in range(30):
+        if svarar():
+            return
+        time.sleep(0.5)
+
+
 def main():
     global sok
+    # Startad utan fönster (pythonw, t.ex. från skrivbordsikonen): skriv utskrifter till en loggfil.
+    if sys.stdout is None:
+        os.makedirs(manus.DATA, exist_ok=True)
+        sys.stdout = sys.stderr = open(os.path.join(manus.DATA, "server.log"), "w", encoding="utf-8", buffering=1)
+    url = f"http://localhost:{PORT}"
+    if redan_igang():
+        webbrowser.open(url)
+        return
     if not os.path.exists(manus.INDEX_NPY):
         raise SystemExit("Indexet saknas – kör först python las_in.py och python indexera.py")
     sok = Sok()
+    se_till_att_ollama_kor(sok.cfg)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Hanterare)
-    url = f"http://localhost:{PORT}"
-    print(f"Manuslabbet körs på {url}  (Ctrl+C avslutar)")
+    print(f"Manuslabbet körs på {url}  (Ctrl+C eller knappen Avsluta på sidan stänger)")
     if "--ingen-webblasare" not in sys.argv:
         webbrowser.open(url)
     try:

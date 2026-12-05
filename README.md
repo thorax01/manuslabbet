@@ -40,6 +40,14 @@ mot texten. Antalet omnämnanden per kapitel räknas däremot exakt i texten.
    Har manuset ändrats: kör om alla tre stegen. `kartlagg.py` minns det den redan har
    läst och tar bara om de delar som ändrats.
 
+### Ikon på skrivbordet
+
+Skapa en genväg med mål `pythonw.exe "<projektmapp>\server.py"`, startplats i projektmappen
+och ikonen `manuslabbet.ico`. Då startar Manuslabbet utan fönster (och Ollama om det inte
+redan körs), sidan öppnas i webbläsaren, och knappen **Avsluta** uppe till höger stänger.
+Klickar man på ikonen när programmet redan körs öppnas bara sidan. Utskrifter hamnar i
+`data/server.log`. Ikonen ritas med `python scripts/ikoner.py`.
+
 Det går också att fråga direkt i terminalen: `python sok.py "Vem är berättarens bästa vän?"`
 
 ## Filer
