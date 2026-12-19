@@ -1,6 +1,8 @@
 """Gemensamt: inställningar, sökvägar och anrop till Ollama (bara standardbiblioteket)."""
 import json
 import os
+import time
+import urllib.error
 import urllib.request
 
 ROT = os.path.dirname(os.path.abspath(__file__))
@@ -42,7 +44,14 @@ def _post(cfg, sokvag, kropp, timeout=600):
         data=json.dumps(kropp).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    return urllib.request.urlopen(req, timeout=timeout)
+    # Ibland kraschar Ollama när modellen laddas (CUDA-fel). Det går över, så försök igen.
+    for paus in (3, 6, None):
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            if e.code != 500 or paus is None:
+                raise
+            time.sleep(paus)
 
 
 def embed(cfg, texter):
@@ -89,13 +98,16 @@ def slapp(cfg):
         _post(cfg, "/api/generate", {"model": modell, "keep_alive": 0}, timeout=5).close()
 
 
-def chatt_strom(cfg, meddelanden, temperatur=0.3, kontext=16384, max_ord=None):
-    """Ger svaret bit för bit (för webbsidan)."""
+def chatt_strom(cfg, meddelanden, temperatur=0.3, kontext=24576, max_ord=None, vid_tanke=None):
+    """Ger svaret bit för bit (för webbsidan).
+
+    Med vid_tanke får modellen tänka igenom svaret först; funktionen anropas en gång när den börjar.
+    """
     kropp = {
         "model": cfg["chattmodell"],
         "messages": meddelanden,
         "stream": True,
-        "think": False,
+        "think": bool(vid_tanke),
         "keep_alive": HALL_KVAR,
         "options": {"temperature": temperatur, "num_ctx": kontext},
     }
@@ -108,6 +120,9 @@ def chatt_strom(cfg, meddelanden, temperatur=0.3, kontext=16384, max_ord=None):
             bit = json.loads(rad)
             if "error" in bit:
                 raise RuntimeError(bit["error"])
+            if vid_tanke and bit.get("message", {}).get("thinking"):
+                vid_tanke()
+                vid_tanke = None
             text = bit.get("message", {}).get("content", "")
             if text:
                 yield text

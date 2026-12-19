@@ -375,6 +375,7 @@ async function stallFraga() {
             : `Läser ${kallor.length} utdrag och formulerar ett svar …`);
           visaKallor(block, kallor); }
         if (d.steg === "startar") { startar = true; visaSteg("Språkmodellen startar, det kan ta en och en halv minut …"); }
+        if (d.steg === "tanker") visaSteg("Läser utdragen noga och tänker igenom svaret, det tar ofta omkring en minut …");
         if (d.text) { text += d.text; a.innerHTML = renderaSvar(text); a.lastElementChild?.classList.add("markor"); }
         if (d.fel) fel = d.fel;
       }

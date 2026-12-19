@@ -12,7 +12,14 @@ Du får utdrag ur manuset (märkta med bok och kapitel) och en fråga från för
 - Bygg svaret enbart på utdragen. Gissa inte och hitta inte på händelser.
 - Hänvisa till var det står, t.ex. (Bok ett, kap 3).
 - Räcker utdragen inte för att svara säkert, säg det och säg vad som saknas.
-- Citera gärna korta bitar ordagrant när det hjälper."""
+- Citera gärna korta bitar ordagrant när det hjälper.
+- Utdragen innehåller ofta "han" och "hon" utan namn. Ta reda på vem som menas genom att läsa meningarna före, och byt aldrig person bara för att ett namn nämns strax efteråt. Är det oklart vem som menas, säg det.
+- Tillskriv bara en person sådant som texten säger om just den personen."""
+
+# Så många stycken före och efter varje träff får modellen också läsa. Utan dem kan ett utdrag
+# börja med "Hon ..." utan att det går att veta vem som menas.
+STYCKEN_FORE = 4
+STYCKEN_EFTER = 1
 
 
 class Sok:
@@ -20,6 +27,7 @@ class Sok:
         self.cfg = manus.las_config()
         self.delar = manus.las_json(manus.DELAR_JSON)
         self.v = np.load(manus.INDEX_NPY)
+        self.kapitel = {k["id"]: k for k in manus.las_json(manus.MANUS_JSON)}
         self.texter_lagre = [d["text"].lower() for d in self.delar]
 
     def sok(self, fraga, antal=10, bok=None):
@@ -36,12 +44,27 @@ class Sok:
         basta = np.argsort(-poang)[:antal]
         return [dict(self.delar[i], poang=float(poang[i])) for i in basta]
 
+    def sammanhang(self, traffar):
+        """Träffarna med styckena runt omkring, i berättelsens ordning. Bitar som möts blir löpande text."""
+        per_kapitel = {}
+        for d in traffar:
+            antal = len(self.kapitel[d["kapitel"]]["stycken"])
+            slut = d["stycke"] + len(d["text"].split("\n"))
+            per_kapitel.setdefault(d["kapitel"], set()).update(
+                range(max(0, d["stycke"] - STYCKEN_FORE), min(antal, slut + STYCKEN_EFTER)))
+        ut = []
+        for kap in sorted((self.kapitel[k] for k in per_kapitel), key=lambda k: (k["bok"], k["nr"])):
+            rader, forra = [], None
+            for i in sorted(per_kapitel[kap["id"]]):
+                if forra is not None and i != forra + 1:
+                    rader.append("[...]")
+                rader.append(kap["stycken"][i])
+                forra = i
+            ut.append(f"[{kap['bok']}, kap {kap['nr']} – {kap['titel']}]\n" + "\n".join(rader))
+        return "\n\n".join(ut)
+
     def meddelanden(self, fraga, traffar):
-        # Utdragen i berättelsens ordning, så att modellen ser förloppet.
-        ordnade = sorted(traffar, key=lambda d: (d["bok"], d["nr"], d["stycke"]))
-        utdrag = "\n\n".join(
-            f"[{d['bok']}, kap {d['nr']} – {d['titel']}]\n{d['text']}" for d in ordnade
-        )
+        utdrag = self.sammanhang(traffar)
         return [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": f"UTDRAG UR MANUSET:\n\n{utdrag}\n\nFRÅGA: {fraga}"},
@@ -56,7 +79,8 @@ def main():
     traffar = s.sok(fraga)
     print("Källor:", ", ".join(f"{d['bok']} kap {d['nr']}" for d in traffar))
     print()
-    for bit in manus.chatt_strom(s.cfg, s.meddelanden(fraga, traffar)):
+    for bit in manus.chatt_strom(s.cfg, s.meddelanden(fraga, traffar),
+                                 vid_tanke=lambda: print("(tänker ...)\n", flush=True)):
         print(bit, end="", flush=True)
     print()
 
