@@ -11,6 +11,9 @@ INDEX_NPY = os.path.join(DATA, "index.npy")
 KARTA_JSON = os.path.join(DATA, "karta.json")
 KARTA_CACHE = os.path.join(DATA, "karta_cache")
 
+# Så länge ligger modellerna kvar på grafikkortet efter senaste frågan (Ollamas standard är 5 minuter).
+HALL_KVAR = "30m"
+
 
 def las_config():
     sokvag = os.path.join(ROT, "config.json")
@@ -44,7 +47,8 @@ def _post(cfg, sokvag, kropp, timeout=600):
 
 def embed(cfg, texter):
     """Returnerar en lista med vektorer, en per text."""
-    with _post(cfg, "/api/embed", {"model": cfg["embeddingmodell"], "input": texter}) as svar:
+    with _post(cfg, "/api/embed", {"model": cfg["embeddingmodell"], "input": texter,
+                                   "keep_alive": HALL_KVAR}) as svar:
         return json.load(svar)["embeddings"]
 
 
@@ -64,15 +68,39 @@ def chatt(cfg, meddelanden, schema=None, temperatur=0.2, kontext=16384):
     return json.loads(text) if schema else text
 
 
-def chatt_strom(cfg, meddelanden, temperatur=0.3, kontext=16384):
+def forladda(cfg, meddelanden):
+    """Laddar båda modellerna och kör ett kort anrop, så att första riktiga frågan går fort."""
+    embed(cfg, ["start"])
+    for _ in chatt_strom(cfg, meddelanden, max_ord=1):
+        pass
+
+
+def ar_laddad(cfg):
+    """Ligger chattmodellen redan i minnet?"""
+    with urllib.request.urlopen(cfg["ollama"].rstrip("/") + "/api/ps", timeout=5) as svar:
+        namn = {m["name"] for m in json.load(svar).get("models", [])}
+    modell = cfg["chattmodell"]
+    return modell in namn or modell + ":latest" in namn
+
+
+def slapp(cfg):
+    """Frigör grafikminnet direkt i stället för efter HALL_KVAR."""
+    for modell in (cfg["chattmodell"], cfg["embeddingmodell"]):
+        _post(cfg, "/api/generate", {"model": modell, "keep_alive": 0}, timeout=5).close()
+
+
+def chatt_strom(cfg, meddelanden, temperatur=0.3, kontext=16384, max_ord=None):
     """Ger svaret bit för bit (för webbsidan)."""
     kropp = {
         "model": cfg["chattmodell"],
         "messages": meddelanden,
         "stream": True,
         "think": False,
+        "keep_alive": HALL_KVAR,
         "options": {"temperature": temperatur, "num_ctx": kontext},
     }
+    if max_ord:
+        kropp["options"]["num_predict"] = max_ord
     with _post(cfg, "/api/chat", kropp, timeout=1800) as svar:
         for rad in svar:
             if not rad.strip():

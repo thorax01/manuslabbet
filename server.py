@@ -14,12 +14,13 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import manus
-from sok import Sok
+from sok import SYSTEM, Sok
 
 PORT = 8765
 WEB = os.path.join(manus.ROT, "web")
 sok = None
 las = threading.Lock()
+forladdar = threading.Event()  # satt medan modellerna laddas vid start
 
 
 class Hanterare(BaseHTTPRequestHandler):
@@ -87,6 +88,8 @@ class Hanterare(BaseHTTPRequestHandler):
             self.wfile.flush()
 
         try:
+            if forladdar.is_set() or not manus.ar_laddad(sok.cfg):
+                rad({"steg": "startar"})
             with las:  # en fråga i taget till grafikkortet
                 traffar = sok.sok(fraga, antal=int(indata.get("antal", 10)), bok=indata.get("bok") or None)
                 rad({"kallor": [{k: d[k] for k in ("id", "kapitel", "bok", "nr", "titel", "stycke", "text", "poang")}
@@ -128,6 +131,17 @@ def se_till_att_ollama_kor(cfg):
         time.sleep(0.5)
 
 
+def forladda():
+    """Laddar modellerna i bakgrunden medan man skriver sin första fråga."""
+    try:
+        manus.forladda(sok.cfg, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "Hej"}])
+        print("Språkmodellen är laddad.")
+    except Exception as e:
+        print(f"Kunde inte ladda språkmodellen i förväg: {e}")
+    finally:
+        forladdar.clear()
+
+
 def main():
     global sok
     # Startad utan fönster (pythonw, t.ex. från skrivbordsikonen): skriv utskrifter till en loggfil.
@@ -143,6 +157,8 @@ def main():
     sok = Sok()
     se_till_att_ollama_kor(sok.cfg)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Hanterare)
+    forladdar.set()
+    threading.Thread(target=forladda, daemon=True).start()
     print(f"Manuslabbet körs på {url}  (Ctrl+C eller knappen Avsluta på sidan stänger)")
     if "--ingen-webblasare" not in sys.argv:
         webbrowser.open(url)
@@ -150,6 +166,10 @@ def main():
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    try:
+        manus.slapp(sok.cfg)
+    except OSError as e:
+        print(f"Kunde inte frigöra grafikminnet: {e}")
 
 
 if __name__ == "__main__":
