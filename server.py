@@ -90,12 +90,14 @@ class Hanterare(BaseHTTPRequestHandler):
         try:
             if forladdar.is_set() or not manus.ar_laddad(sok.cfg):
                 rad({"steg": "startar"})
+            # Noggrant: modellen tänker igenom svaret först. Snabbt: den svarar direkt.
+            vid_tanke = (lambda: rad({"steg": "tanker"})) if indata.get("noggrant", True) else None
             with las:  # en fråga i taget till grafikkortet
                 traffar = sok.sok(fraga, antal=int(indata.get("antal", 10)), bok=indata.get("bok") or None)
                 rad({"kallor": [{k: d[k] for k in ("id", "kapitel", "bok", "nr", "titel", "stycke", "text", "poang")}
                                 for d in traffar]})
                 for bit in manus.chatt_strom(sok.cfg, sok.meddelanden(fraga, traffar),
-                                             vid_tanke=lambda: rad({"steg": "tanker"})):
+                                             vid_tanke=vid_tanke):
                     rad({"text": bit})
             rad({"klar": True})
         except (BrokenPipeError, ConnectionResetError):

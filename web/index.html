@@ -224,6 +224,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
         <button class="knapp" id="fragaknapp">Fråga</button>
         <span class="tom" style="font-size:13px">Ctrl+Enter</span>
         <div class="filterrad">
+          <label title="Noggrant: modellen tänker igenom svaret först och blandar mer sällan ihop personer. Snabbt: den svarar direkt.">Svar
+            <select id="fragalage"><option value="noggrant">noggrant (30–60 s)</option><option value="snabbt">snabbt (10–20 s)</option></select></label>
           <label>Sök i <select id="fragabok"><option value="">båda böckerna</option></select></label>
         </div>
       </div>
@@ -311,6 +313,9 @@ const EXEMPEL = [
 $("#exempel").innerHTML = EXEMPEL.map(e => `<button>${esc(e)}</button>`).join("");
 $("#exempel").onclick = e => { if (e.target.tagName === "BUTTON") { $("#fragaruta").value = e.target.textContent; stallFraga(); } };
 $("#fragaknapp").onclick = stallFraga;
+// Valet mellan snabbt och noggrant svar sparas till nästa gång.
+try { if (localStorage.getItem("fragalage") === "snabbt") $("#fragalage").value = "snabbt"; } catch (e) {}
+$("#fragalage").onchange = e => { try { localStorage.setItem("fragalage", e.target.value); } catch (e) {} };
 $("#fragaruta").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) stallFraga(); });
 
 function renderaSvar(text) {
@@ -358,7 +363,7 @@ async function stallFraga() {
   const visaSteg = t => { const el = a.querySelector(".steg"); if (el) el.textContent = t; };
   try {
     const svar = await fetch("/api/fraga", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fraga, bok: $("#fragabok").value }) });
+      body: JSON.stringify({ fraga, bok: $("#fragabok").value, noggrant: $("#fragalage").value !== "snabbt" }) });
     const las = svar.body.getReader(), dek = new TextDecoder();
     let buf = "";
     while (true) {

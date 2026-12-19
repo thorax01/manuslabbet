@@ -6,6 +6,7 @@ Verktyg för att utforska ett romanmanus med AI som körs **helt på den egna da
 - **Fråga manuset** – ställ frågor om boken på svenska. Programmet letar upp de mest
   relevanta styckena (semantisk sökning) och låter en lokal språkmodell svara utifrån
   dem, med hänvisningar som går att klicka på för att läsa stället i sitt sammanhang.
+  Välj *noggrant* (modellen tänker igenom svaret först) eller *snabbt* svar.
 - **Personer och relationer** – ett nätverk över bokens personer. Storleken visar hur
   ofta de nämns, linjerna hur de hänger ihop. Klicka på en person för sammanfattning,
   omnämnanden per kapitel, relationer och händelser.
